@@ -289,7 +289,7 @@
 
 <header>
   <div style="display:flex;align-items:center;justify-content:space-between">
-    <h1>SEGUIMIENTO <span>· TODO LETRAS</span> <span style="font-size:.55rem;color:var(--texto2);font-weight:400">v212</span></h1>
+    <h1>SEGUIMIENTO <span>· TODO LETRAS</span> <span style="font-size:.55rem;color:var(--texto2);font-weight:400">v213</span></h1>
     <div style="display:flex;gap:6px">
       <button id="btnLetra" title="Tamaño de letra" style="background:var(--panel);border:1px solid var(--borde);color:var(--texto2);border-radius:10px;padding:7px 12px;font-size:.95rem;font-weight:800">Aa</button>
       <button id="btnTema" title="Tema claro / oscuro" style="background:var(--panel);border:1px solid var(--borde);color:var(--texto2);border-radius:10px;padding:7px 12px;font-size:.95rem">☀️</button>
@@ -2432,27 +2432,32 @@ function migrarSoldadoRuis(){
     }
     adCfg.sobresCumbre0926 = true;
   }
-  /* Lista de impresiones COLOR del offset digital · noviembre 2026.
+  /* Lista de impresiones COLOR del offset digital · noviembre 2026, CON EL
+     10% DE DESCUENTO YA APLICADO (lo que figura abajo es lista × 0,90; todos
+     los de lista terminan en cero, así que el descuento da número redondo).
      Trae SOLO las columnas 4/0 y 4/4. El blanco y negro (1/0 y 1/1) y el
-     mixto 4/1 no figuran, así que quedan con los precios anteriores y
-     marcados para pedir presupuesto antes de confirmar, como hicimos con AD.
-     El papel de 70 g tampoco está en la hoja nueva: se deja y se marca.
+     mixto 4/1 no figuran: quedan con los precios anteriores y marcados para
+     pedir presupuesto antes de confirmar, como hicimos con AD.
      No se usa flag: se chequea el valor testigo, porque `od` se siembra al
-     arrancar y los datos de la nube pueden llegar después. */
-  if(typeof od === 'object' && od && od.tabla && od.tabla['80'] && od.tabla['80'][2] !== 750){
-    const N40 = {'80':750,'90':760,'115':770,'120':780,'130':790,'150':800,
-                 '170':810,'180':820,'210':830,'240':850,'250':860,'300':900,'350':920};
-    const N44 = {'80':1350,'90':1360,'115':1370,'120':1380,'130':1390,'150':1400,
-                 '170':1410,'180':1420,'210':1430,'240':1450,'250':1460,'300':1500,'350':1520};
+     arrancar y los datos de la nube pueden llegar después. Los valores se
+     asignan enteros (no se multiplica), así que si corre de nuevo no vuelve
+     a descontar. */
+  if(typeof od === 'object' && od && od.tabla && od.tabla['80'] && od.tabla['80'][2] !== 675){
+    //                lista:  750  760  770  780  790  800  810  820  830  850  860  900  920
+    const N40 = {'80':675,'90':684,'115':693,'120':702,'130':711,'150':720,
+                 '170':729,'180':738,'210':747,'240':765,'250':774,'300':810,'350':828};
+    //                lista: 1350 1360 1370 1380 1390 1400 1410 1420 1430 1450 1460 1500 1520
+    const N44 = {'80':1215,'90':1224,'115':1233,'120':1242,'130':1251,'150':1260,
+                 '170':1269,'180':1278,'210':1287,'240':1305,'250':1314,'300':1350,'350':1368};
     for(const g in N40) if(od.tabla[g]) od.tabla[g][2] = N40[g];   // col 2 = 4/0
     for(const g in N44) if(od.tabla[g]) od.tabla[g][4] = N44[g];   // col 4 = 4/4
-    od.autoExtra = 40;                 // adhesivo $960 − 350 g $920
+    od.autoExtra = 36;                 // adhesivo $864 − 350 g $828, ambos con descuento
     /* Pliegos de armado que cobra el proveedor. La hoja dice 1 para 4/0 y
        2 para 4/4; de los otros tres modos no dice nada, así que siguen en 1,
        que es lo que la app venía cobrando siempre. */
     od.extraHojas    = {'1/0':1, '1/1':1, '4/0':1, '4/1':1, '4/4':2};
     od.consultar     = {'1/0':true, '1/1':true, '4/1':true};
-    od.gramConsultar = ['70'];
+    od.gramConsultar = [];             // el 70 g queda sin marcar, viene con la lista de negro
     od.listaFecha    = '2026-11-27';
   }
   /* Kraft y liner en hoja 85×120 · noviembre 2026, precios SIN IVA.
@@ -11601,6 +11606,10 @@ function actualizarOffDig(){
   const r = document.getElementById('odResumen');
   if(calc.hojas > 0){
     r.innerHTML = odAvisoConsultar(odMeta) +
+      /* recordatorio: la tabla guarda el precio YA descontado, para no
+         restarle el 10% dos veces al comparar con la lista del proveedor */
+      ((odMeta.modo==='4/0' || odMeta.modo==='4/4')
+        ? '<div style="font-size:.66rem;color:var(--texto2);margin-bottom:4px">Color con el 10% de descuento ya aplicado</div>' : '') +
       'Hojas: <b>' + calc.hojas + '</b> (' + calc.hojasBase + ' + ' + calc.extra +
       ' de armado) × ' + plata(calc.costoHoja) + '<br>' +
       'Costo total: <b>' + plata(calc.costo) + '</b>' +
