@@ -289,7 +289,7 @@
 
 <header>
   <div style="display:flex;align-items:center;justify-content:space-between">
-    <h1>SEGUIMIENTO <span>· TODO LETRAS</span> <span style="font-size:.55rem;color:var(--texto2);font-weight:400">v213</span></h1>
+    <h1>SEGUIMIENTO <span>· TODO LETRAS</span> <span style="font-size:.55rem;color:var(--texto2);font-weight:400">v214</span></h1>
     <div style="display:flex;gap:6px">
       <button id="btnLetra" title="Tamaño de letra" style="background:var(--panel);border:1px solid var(--borde);color:var(--texto2);border-radius:10px;padding:7px 12px;font-size:.95rem;font-weight:800">Aa</button>
       <button id="btnTema" title="Tema claro / oscuro" style="background:var(--panel);border:1px solid var(--borde);color:var(--texto2);border-radius:10px;padding:7px 12px;font-size:.95rem">☀️</button>
@@ -11157,6 +11157,9 @@ modalMov.addEventListener('click', e=>{ if(e.target===modalMov) modalMov.classLi
 
 /* ---------- offset digital ---------- */
 let odMeta = null, odPedido = null, odItemIdx = null;
+/* el desplegable del offset tradicional se redibuja en cada tecleo, así que
+   el estado abierto/cerrado se guarda acá y no se pierde */
+let odTradAbierto = false;
 const modalOffDig = document.getElementById('modalOffDig');
 
 /* Pliegos de armado que suma el proveedor, según el modo de impresión.
@@ -11707,19 +11710,53 @@ function actualizarOffDig(){
       const gramOD = parseInt(odMeta.papel);
       const candidatos = adPapeles.filter(p=> (p.precio||0) > 0 && p.gramaje === gramOD);
       if(colAD && candidatos.length){
-        let mejor = null;
+        /* Antes se guardaba sólo la mejor opción. Ahora se guardan todas, para
+           que el desplegable pueda mostrar el cálculo completo y la
+           comparación papel por papel, con costo, venta y cantidades. */
+        const opsTrad = [];
         for(const p of candidatos){
           const o = adMejorOpcion(p, colAD[1], colAD[2], odMeta.pzAncho, odMeta.pzAlto, {tipo:'cantidad', q: odMeta.pzCant});
-          if(o && o.piezas > 0 && (!mejor || o.venta < mejor.o.venta)) mejor = {p, o};
+          if(o && o.piezas > 0) opsTrad.push({p, o});
         }
+        opsTrad.sort((a,b)=> a.o.venta - b.o.venta);
+        const mejor = opsTrad[0];
         if(mejor){
           const conviene = mejor.o.venta < calc.venta;
-          r.insertAdjacentHTML('beforeend',
-            '<div style="margin-top:9px;padding:8px 10px;border-radius:9px;font-size:.72rem;line-height:1.6;background:' + (conviene ? 'rgba(199,146,234,.1)' : 'var(--fondo)') + ';border:1px dashed ' + (conviene ? '#c792ea' : 'var(--borde)') + '">' +
+          let hT = '<div style="margin-top:9px;padding:8px 10px;border-radius:9px;font-size:.72rem;line-height:1.6;background:' +
+            (conviene ? 'rgba(199,146,234,.1)' : 'var(--fondo)') + ';border:1px dashed ' + (conviene ? '#c792ea' : 'var(--borde)') + '">' +
             '🖨 <b style="color:#c792ea">Offset tradicional:</b> ' + mejor.o.piezas.toLocaleString('es-AR') + ' piezas en ' + mejor.p.nombre + ' ' + mejor.p.W + '×' + mejor.p.H +
             ' → <b>' + plata(mejor.o.venta) + '</b> (' + plata(Math.round(mejor.o.unitario*100)/100) + ' c/u)' +
-            (conviene ? ' <b style="color:#4cd27d">✓ conviene tradicional</b>' : ' · digital sigue ganando') +
-            '</div>');
+            '<br><span style="color:var(--texto2)">costo ' + plata(mejor.o.costo) + ' + ' + mejor.o.margen + '% de margen' +
+            ' · el digital va con ' + calc.margen + '%</span>' +
+            (conviene ? ' <b style="color:#4cd27d">✓ conviene tradicional</b>' : ' · digital sigue ganando');
+          hT += '<details id="odTradDet"' + (odTradAbierto ? ' open' : '') + ' style="margin-top:6px">' +
+            '<summary style="cursor:pointer;color:#c792ea;font-weight:700;font-size:.7rem">▸ Ver el cálculo' +
+            (opsTrad.length === 2 ? ' y el otro papel'
+              : opsTrad.length > 2 ? ' y los otros ' + (opsTrad.length - 1) + ' papeles' : '') + '</summary>';
+          hT += '<div style="margin-top:6px;padding:8px 10px;background:var(--fondo);border-radius:8px;font-size:.68rem;line-height:1.8">' +
+            '<div style="color:var(--texto2);font-weight:700;margin-bottom:3px">' + mejor.o.maquina + ' · ' +
+            mejor.p.nombre + ' ' + mejor.p.W + '×' + mejor.p.H + '</div>' +
+            (mejor.o.desglose||[]).map(l=> '<div>' + l + '</div>').join('') + '</div>';
+          if(opsTrad.length > 1){
+            hT += '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:.66rem">' +
+              '<tr style="color:var(--texto2);text-align:right">' +
+              '<th style="text-align:left;padding:3px 2px">Papel</th><th>Máq</th><th>Piezas</th>' +
+              '<th>Costo</th><th>Venta</th><th>c/u</th></tr>';
+            for(const x of opsTrad){
+              hT += '<tr style="border-top:1px dashed var(--borde);text-align:right">' +
+                '<td style="text-align:left;padding:4px 2px">' + x.p.nombre + ' ' + x.p.W + '×' + x.p.H + '</td>' +
+                '<td>' + x.o.maquina + '</td>' +
+                '<td>' + x.o.piezas.toLocaleString('es-AR') + '</td>' +
+                '<td>' + plata(x.o.costo) + '</td>' +
+                '<td' + (x === mejor ? ' style="font-weight:800;color:#c792ea"' : '') + '>' + plata(x.o.venta) + '</td>' +
+                '<td>' + plataUnit(x.o.unitario) + '</td></tr>';
+            }
+            hT += '</table>';
+          }
+          hT += '</details></div>';
+          r.insertAdjacentHTML('beforeend', hT);
+          const dT = document.getElementById('odTradDet');
+          if(dT) dT.ontoggle = ()=>{ odTradAbierto = dT.open; };
         }
       }
     }
